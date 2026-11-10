@@ -44,6 +44,9 @@ use crate::api::models::ArtistRef;
 use crate::sink::{AudioControl, DeviceHook, ErrorHook, RodioSink};
 use crate::vis::{AudioTap, Tapped};
 
+/// Fork: the waveform seek bar's feed (FORK.md).
+mod fork;
+
 #[derive(Clone, Debug)]
 pub struct EngineConfig {
     pub device_name: String,
@@ -638,6 +641,8 @@ pub struct Engine {
     notify: Notify,
     /// When a bulk playlist read last timed out on this session.
     bulk_stalled_at: Mutex<Option<Instant>>,
+    /// The waveform seek bar's picture, which asks this session for keys.
+    seek_wave: Arc<crate::fork::seekwave::SeekWave>,
 }
 
 /// How long bulk playlist reads leave a session alone after one timed out.
@@ -683,6 +688,7 @@ impl Engine {
             ..SessionConfig::default()
         };
         let session = Session::new(session_config, Some(cache));
+        config.tap.seek_wave.set_session(Some(session.clone()));
         let carrying = kept.is_some();
         let KeptPlayer {
             player,
@@ -801,6 +807,7 @@ impl Engine {
             watch,
             notify: held_notify,
             bulk_stalled_at: Mutex::new(None),
+            seek_wave: Arc::clone(&config.tap.seek_wave),
         })
     }
 
@@ -861,6 +868,7 @@ impl Engine {
             Arc::clone(notify),
             Arc::clone(&audio),
             Arc::clone(&watch),
+            fork::SeekWaveFeed::start(Arc::clone(&config.tap.seek_wave), Arc::clone(&config.eq)),
         ));
         Ok(KeptPlayer {
             player,
@@ -1063,6 +1071,7 @@ impl Engine {
             .store(true, std::sync::atomic::Ordering::SeqCst);
         let _ = self.spirc.shutdown();
         self.player.stop();
+        self.seek_wave.forget_session(&self.session.session_id());
     }
 
     /// Ends the session but leaves the player playing, for an engine that
@@ -1071,6 +1080,7 @@ impl Engine {
         self.closing
             .store(true, std::sync::atomic::Ordering::SeqCst);
         let _ = self.spirc.shutdown();
+        self.seek_wave.forget_session(&self.session.session_id());
     }
 
     pub fn resume_point(&self) -> Option<PlaybackResume> {
@@ -1361,6 +1371,7 @@ async fn run_events(
     notify: Notify,
     audio: Arc<AudioControl>,
     watch: Arc<Mutex<Watch>>,
+    seek_wave: fork::SeekWaveFeed,
 ) {
     let mut play_request_id = None;
     loop {
@@ -1412,6 +1423,7 @@ async fn run_events(
             continue;
         }
         audio.handle_player_event(&event);
+        seek_wave.handle_player_event(&event);
         let (snapshot, stalled) = {
             let mut current = lock(&state);
             let seen =
@@ -3065,6 +3077,7 @@ mod tests {
             notify,
             AudioControl::new(200),
             Arc::clone(&watch),
+            fork::SeekWaveFeed::start(Arc::default(), Arc::default()),
         ));
         let send = |event| sender.send(event).unwrap();
         send(PlayerEvent::PlayRequestIdChanged { play_request_id: 1 });

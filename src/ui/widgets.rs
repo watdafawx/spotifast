@@ -3707,6 +3707,9 @@ pub enum SliderEvent {
 /// being positive: fastframe-ui's, which came from here.
 pub use fastframe_ui::wheel_notches;
 
+/// Fork: the waveform seek bar's slider (FORK.md).
+pub mod fork;
+
 /// A thin horizontal slider whose handle appears on hover, for seeking and
 /// volume. `value` is 0..=1.
 pub fn thin_slider(

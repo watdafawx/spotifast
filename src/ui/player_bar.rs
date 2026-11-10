@@ -12,6 +12,9 @@ use crate::util;
 
 use super::widgets::{PlaylistChecks, SliderEvent, thin_slider, thin_slider_at};
 
+/// Fork: the waveform seek bar and genre line (FORK.md).
+mod fork;
+
 /// How much of the playing art's tint the bar's fill carries.
 const TINT_STRENGTH: f32 = 0.12;
 /// How long the bar takes to cross over to a new song's tint.
@@ -517,6 +520,7 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
     let heart_width = if now.is_episode { 0.0 } else { 42.0 };
     let text_left = cover_rect.right() + 12.0;
     let text_width = (region.right() - text_left - heart_width).max(40.0);
+    let genres = app.playing_genres(now);
     let displayed_text_width: f32 = {
         let title =
             ui.painter()
@@ -528,7 +532,10 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
         );
         title.size().x.max(subtitle.size().x).min(text_width)
     };
+    let displayed_text_width =
+        fork::genre_width(ui, &genres, displayed_text_width, text_width, &palette);
     let info_rect = Rect::from_min_size(pos2(text_left, cy - 18.0), vec2(text_width, 36.0));
+    let info_rect = fork::genre_rect(info_rect, &genres);
 
     let mut text_ui = ui.new_child(
         UiBuilder::new()
@@ -590,6 +597,7 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
             }
         }
     });
+    fork::genre_line(&mut text_ui, &genres, &palette, drag_sense, &mut responses);
     if responses
         .iter()
         .any(|response| response.drag_started_by(egui::PointerButton::Primary))
@@ -963,11 +971,13 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
     // The slider fills its rectangle, as it did in a child Ui of its own;
     // the id that child took stays taken, so the bar's later ids keep.
     ui.skip_ahead_auto_ids(1);
+    let slider_rect = fork::seek_rect(app, now, slider_rect);
     let fraction = if duration > 0 {
         position as f32 / duration as f32
     } else {
         0.0
     };
+    let thin_slider_at = fork::seek_slider(app, duration);
     match thin_slider_at(
         ui,
         &palette,
@@ -1188,6 +1198,7 @@ fn extras(
     {
         app.actions.push(Action::ToggleFriendsPanel);
     }
+    fork::extras_buttons(app, ui, transport_right);
     stream_badge(app, ui, now, transport_right)
 }
 

@@ -139,6 +139,9 @@ const RELEASE_NOTES_URL: &str = concat!(
 /// shared desktop layer Spotifast is built on, so it is named there by name.
 const FASTFRAME_URL: &str = "https://fastframe.dev";
 
+/// Fork: the fork's rows and sections (FORK.md).
+mod fork;
+
 fn section_matches(needle: &str, title: &str, rows: &[RowText<'_>]) -> bool {
     let needle = needle.trim().to_lowercase();
     rows.iter().any(|row| row.matches(&needle, title))
@@ -1562,6 +1565,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     }
                 },
             );
+            changed |= fork::appearance(app, ui, &palette, &needle, &appearance);
             filtered_row(
                 ui,
                 &palette,
@@ -1760,6 +1764,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     });
         });
     }
+
+    changed |= fork::sections(app, ui, &palette, &needle, &mut any_visible);
 
     let skins_folder = app.dirs.skins_dir();
     app.winamp.poll_choices();
@@ -2586,6 +2592,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     app.actions.push(Action::OpenUrl(FASTFRAME_URL.to_owned()));
                 }
             });
+            fork::updates_link(app, ui, &palette);
             ui.add_space(14.0);
             if widgets::credit(ui, &palette, locale) {
                 app.actions
