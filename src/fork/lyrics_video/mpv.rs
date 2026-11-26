@@ -238,14 +238,16 @@ unsafe fn reset_gl_state(gl: &glow::Context) {
 
 /// Logs the first few OpenGL errors, with where they came up, and clears
 /// them so the next stage starts clean.
-unsafe fn note_gl_error(gl: &glow::Context, stage: &str) {
+unsafe fn note_gl_error(gl: &glow::Context, stage: &str) -> bool {
     use std::sync::atomic::{AtomicU32, Ordering};
     static LOGGED: AtomicU32 = AtomicU32::new(0);
+    let mut any = false;
     loop {
         let error = unsafe { gl.get_error() };
         if error == glow::NO_ERROR {
-            return;
+            return any;
         }
+        any = true;
         if LOGGED.fetch_add(1, Ordering::Relaxed) < 8 {
             log::warn!("lyrics video: OpenGL error {error:#x} {stage}");
         }
@@ -337,6 +339,10 @@ struct Render {
     framebuffer: Option<glow::NativeFramebuffer>,
     texture: Option<glow::NativeTexture>,
     size: (i32, i32),
+    /// Frames in a row that raised an OpenGL error. After a few the texture
+    /// is made again, so a long run's bad state does not show stale video
+    /// memory (the window's own old frames) until the app restarts.
+    bad_frames: u32,
 }
 
 pub struct Player {
@@ -665,6 +671,25 @@ impl Player {
                     Some(texture),
                     0,
                 );
+                // A new texture holds whatever the card had there before,
+                // often the window's own old frames. Start it black, and
+                // never draw into one the driver calls incomplete.
+                let complete =
+                    gl.check_framebuffer_status(glow::FRAMEBUFFER) == glow::FRAMEBUFFER_COMPLETE;
+                if complete {
+                    gl.disable(glow::SCISSOR_TEST);
+                    gl.clear_color(0.0, 0.0, 0.0, 1.0);
+                    gl.clear(glow::COLOR_BUFFER_BIT);
+                } else {
+                    log::warn!("lyrics video: the draw target is incomplete; trying again");
+                }
+                let target = NonZeroU32::new(previous as u32).map(glow::NativeFramebuffer);
+                gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, target);
+                if !complete {
+                    gl.delete_texture(texture);
+                    gl.delete_framebuffer(framebuffer);
+                    return;
+                }
                 render.texture = Some(texture);
                 render.framebuffer = Some(framebuffer);
                 render.size = (w, h);
@@ -712,7 +737,25 @@ impl Player {
                     },
                 ];
                 (self.api.render_render)(render.context, params.as_mut_ptr());
-                note_gl_error(gl, "after mpv drew");
+                if note_gl_error(gl, "after mpv drew") {
+                    render.bad_frames += 1;
+                } else {
+                    render.bad_frames = 0;
+                }
+                if render.bad_frames >= 3 {
+                    // Do not show this frame: rebuild the target next one.
+                    log::warn!("lyrics video: mpv's draws keep failing; making its texture again");
+                    render.bad_frames = 0;
+                    if let Some(texture) = render.texture.take() {
+                        gl.delete_texture(texture);
+                    }
+                    if let Some(framebuffer) = render.framebuffer.take() {
+                        gl.delete_framebuffer(framebuffer);
+                    }
+                    let target = NonZeroU32::new(previous as u32).map(glow::NativeFramebuffer);
+                    gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, target);
+                    return;
+                }
             }
             // Copy the frame into the viewport of whatever egui draws to.
             let target = NonZeroU32::new(previous as u32).map(glow::NativeFramebuffer);
@@ -770,6 +813,7 @@ impl Player {
             framebuffer: None,
             texture: None,
             size: (0, 0),
+            bad_frames: 0,
         })
     }
 }
