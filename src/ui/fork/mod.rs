@@ -20,15 +20,11 @@ pub(super) fn min_width(app: &App, width: f32, panels: bool) -> f32 {
     }
 }
 
-/// Hook in the central panel under the top bar: the native lyrics page, or
-/// a mod's page, takes the main area. True when one drew it.
+/// Hook in the central panel under the top bar: the native lyrics page takes
+/// the main area. True when it drew it.
 pub(super) fn central(app: &mut App, ui: &mut egui::Ui) -> bool {
     if app.fork.lyrics_page_open {
         lyrics_page::show(app, ui);
-        return true;
-    }
-    #[cfg(feature = "mods")]
-    if crate::fork::mods::page_open() && crate::fork::mods::place(ui) {
         return true;
     }
     false

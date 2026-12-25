@@ -366,8 +366,6 @@ pub(crate) fn run() -> eframe::Result<()> {
     if let Some(args) = spotifast::milkdrop::child::Args::parse() {
         std::process::exit(spotifast::milkdrop::child::run(args));
     }
-    // Fork: the mods webview child process, the same way.
-    spotifast::fork::run_child();
 
     let cli = Cli::from_arg_matches(&Cli::command().get_matches_from(&launch.arguments))
         .unwrap_or_else(|error| error.exit());

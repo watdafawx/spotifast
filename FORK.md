@@ -1,91 +1,17 @@
 # Spotifast + mods (fork)
 
-This fork adds Spicetify-style mods to [crmne/spotifast](https://github.com/crmne/spotifast).
-Upstream won't take it (its AGENTS.md rules out a browser engine), so it
-lives here as a stack of patches on upstream, put back on top of it daily
-(see "Keeping up with upstream").
+This is a fork of [crmne/spotifast](https://github.com/crmne/spotifast) with
+native features upstream doesn't have. It lives as a stack of patches on
+upstream, put back on top of it daily (see "Keeping up with upstream").
 
-## How it works
-
-Built with `--features mods`, the app starts itself again with
-`--mods-child`. That process opens a webview (WebView2 on Windows) and
-loads `index.html` from the mods folder, or a built-in loader. On Windows
-its window is a child of the app's window, shown as a page of its own: a
-button beside Lyrics in the player bar (sparkles, named after the mod)
-opens it below the top bar, as ivLyrics looks in Spotify. Spotifast's own
-lyrics panel stays on its Lyrics button. With the mod's page open,
-full-screen lyrics show the mod below the header. Back, or going to
-another page, closes it. The mods process starts the first time the page is shown
-and stops 30 seconds after nothing shows it, freeing its webview (about a
-gigabyte with ivLyrics); showing it again starts it afresh. The app tells the child where that area is each
-time it changes and hides it when no lyrics view is open. If the child
-fails, Spotifast's own lyrics come back. Elsewhere it is a window of its
-own. The app writes the playing item to the child's stdin as JSON lines;
-the page's commands come back on stdout and become ordinary `Action`s. The
-browser engine never loads into the app's own process.
-
-`src/fork/mods/shim.js` gives the page a `Spicetify` object built on that
-bridge, so Spicetify mods run unchanged as far as the shim reaches.
-
-Spotify requests a mod would make with Spotify's own signed-in client go
-through the app instead (`src/fork/mods/proxy.rs`): the page names a call, the
-backend makes it with the app's grants, and only the answer comes back, so
-no token reaches a page. The calls are a fixed list:
-
-| Page asks for | Answered by |
-|---|---|
-| `CosmosAsync.get` of `spclient…/color-lyrics/v2/track/<id>` | `Engine::lyrics_json` (local playback session) |
-| `CosmosAsync.get` of `api.spotify.com/v1/me` | `ApiClient::me` |
-| `Platform.RequestBuilder` of `spclient…/metadata/4/track/<gid>` | the track's ISRC from librespot's metadata, as `{isrc}` (ivLyrics' video backgrounds) |
-| `Platform.RequestBuilder` of the lyrics or `/v1/me` URLs above | the same as through `CosmosAsync.get` |
-| `Platform.LibraryAPI.contains` | the playing song's Liked state, sent with the player state |
-| `Platform.LibraryAPI.add` / `remove` | the app's own `ToggleSaved` action |
-| `GraphQL.Request` of `fetchExtractedColorForTrackEntity` / `getDynamicColorsByUris` for the playing song | the cover colour Spotifast tints with (`App::tint_for`), sent with the player state |
-
-Anything else (other `GraphQL` queries, other Spotify URLs) rejects, or
-answers 501 through `RequestBuilder`, so mods take their fallbacks.
-
-With no `index.html` in the mods folder, the built-in loader
-(`src/fork/mods/loader.html`) runs the first Spicetify custom app it finds there
-(or `?app=<name>`) the way Spicetify does: `subfiles_extension` as global
-scripts, then `index.js` and `subfiles` in one function whose `render` is
-the app's component. Buttons a mod adds to Spotify's menus or playbar show
-in a toolbar at the top right. React 18.3.1 and Mousetrap 1.6.5 are
-served from the binary (`src/fork/mods/vendor/`), so the loader needs no CDN.
-
-### ivLyrics
-
-Off by default since the native lyrics page replaced it: turn it on in
-Settings → Lyrics extras → ivLyrics (web mod). While off, its player-bar
-button is hidden and the webview never starts.
-
-Copy the ivLyrics folder (the one with `manifest.json`) into the mods
-folder as `mods/ivLyrics`. Lyrics, translation addons and its settings
-(toolbar → "ivLyrics config") work, and so do its Spotify lyrics provider
-(with local playback signed in), the Spotify profile, the like button and
-album colours. Demo mode (`--demo`) shows no album colours: the app drops
-backend events there, cover colours included.
-
-Links the page opens in a new window (`target="_blank"`, `window.open`)
-go to the system browser; other schemes are dropped. ivLyrics' Update
-button opens its update page there, and the app then closes the mod's
-page, goes Home and stops the mods process, so the updater can rewrite
-the mod's files.
-
-- Mods folder: `mods` in the config folder (Windows: `%APPDATA%\paolino\spotifast\config\mods`)
-- Webview data, including the mods' settings: `mods-webview` in the data
-  folder (Windows: `%LOCALAPPDATA%\paolino\spotifast\data\mods-webview`);
-  one in the cache folder from an older build moves there once
-- Carrying settings over: put `localstorage-import.json` (`{"key": "value"}`)
-  in the mods folder; the loader writes it into the page's storage before
-  the app starts, then deletes it. For ivLyrics this brings what its own
-  Export leaves out, such as AI and lyrics providers.
-- Devtools: right-click → Inspect in the mods window
+The fork used to run Spicetify mods (in practice ivLyrics) in a webview; the
+native lyrics page replaced it and the webview was removed. The `mods` cargo
+feature stays: it marks a fork build, which updates from the fork's releases.
 
 ## Native replacements for Spicetify extensions
 
-Spicetify extensions edit Spotify's own interface, so they cannot run in
-the mods webview. The fork rebuilds the ones worth keeping natively:
+Spicetify extensions edit Spotify's own interface. The fork rebuilds the ones
+worth keeping natively:
 
 - **Genres in the player bar.** A dim line under the playing song's artist
   names shows up to three of its artists' genres, the first artist's first
@@ -111,8 +37,7 @@ the mods webview. The fork rebuilds the ones worth keeping natively:
 
 ## Lyrics translation and pronunciation (native)
 
-The first step in replacing the ivLyrics webview with native code, and
-not behind the `mods` feature. Under each line of Spotifast's own lyrics
+Native, and not behind the `mods` feature. Under each line of Spotifast's own lyrics
 (panel and full screen) it shows a pronunciation line in the Latin
 alphabet and a translation line, smaller and dimmer, following the
 highlight and autoscroll. Settings, under **Lyrics translation**: both
@@ -235,7 +160,7 @@ anything.
 ### Where fork code lives
 
 - `src/fork/`: everything that needs no private upstream items (genres,
-  lyrics AI, lyrics page settings, lyrics video, mods, seekwave, word
+  lyrics AI, lyrics page settings, lyrics video, seekwave, word
   timing, glass), plus the fork's `State`, `Settings`, `Action`, `Event`
   and `Command` types.
 - `src/ui/fork/`: the fork's own views (genres and lyrics extras settings,
@@ -255,9 +180,9 @@ one-line call, a field, or an enum variant, never a changed upstream line.
 
 | File | Hooks |
 |---|---|
-| `Cargo.toml` | `wry`, `librespot-audio`, two `windows-sys` features, the `mods` feature |
+| `Cargo.toml` | `librespot-audio`, two `windows-sys` features, the `mods` feature |
 | `src/lib.rs` | `pub mod fork;` |
-| `src/entrypoint.rs` | `fork::run_child()`, `fork::attach_window`, `fork::window_viewport`, `fork::SEE_THROUGH` in `clear_color` |
+| `src/entrypoint.rs` | `fork::attach_window`, `fork::window_viewport`, `fork::SEE_THROUGH` in `clear_color` |
 | `src/model.rs` | `Action::Fork` |
 | `src/settings.rs` | `fork: crate::fork::Settings`, flattened, so its keys sit beside upstream's in `settings.json` |
 | `src/app.rs` | `fork` field; `fork::init_tap`, `fork_lyrics_loaded`, `fork_event`, `fork::update_checked`, `fork_track_changed`, `request_playing_genres`, `fork_sync`, `fork_artist`, `fork_before_action`, `fork_action`; `mod fork;` twice |
@@ -270,7 +195,7 @@ one-line call, a field, or an enum variant, never a changed upstream line.
 | `src/images.rs` | the cover eviction fix (inline) |
 | `src/demo.rs` | `fork::populate`, `fork::apply_flag`, `mod fork;` twice |
 | `src/ui/mod.rs` | `mod fork;`, `fork::min_width`, `fork::central`, `fork::glass_wash`, `fork::glass_blend` |
-| `src/ui/lyrics.rs` | `mod fork;`, `fork::mods_page`, and the first lines of `contents`, `background`, `fullscreen_contents` handing over to the fork's copies |
+| `src/ui/lyrics.rs` | `mod fork;`, the first lines of `contents`, `background`, `fullscreen_contents` handing over to the fork's copies |
 | `src/ui/sidebar.rs` | `mod fork;`, `show` handing over to the fork's copy, `fork::collapse_button` |
 | `src/ui/player_bar.rs` | `mod fork;`, genre line (4 lines), `fork::seek_rect`, `fork::seek_slider`, `fork::extras_buttons` |
 | `src/ui/settings.rs` | `mod fork;`, `fork::appearance`, `fork::sections`, `fork::updates_link` |
@@ -302,7 +227,7 @@ commits onto the new `upstream/main` with
 TOML and YAML, so edits that are only near each other merge cleanly. The
 fork's commits never touch `Cargo.lock`: the top commit, "Cargo.lock for
 the fork's crates (fork)", is dropped and made again by cargo each time.
-A Windows job then builds with mods and runs the tests. Only then does
+A Windows job then builds with `mods` and runs the tests. Only then does
 `mods` move (force-pushed, with a lease); its previous state is kept on
 `mods-previous`.
 
@@ -381,5 +306,4 @@ cargo test --no-default-features --features mods,demo --lib
 The sync runs exactly that test command on Windows.
 
 `--no-default-features` leaves out MilkDrop, which needs cmake and libclang;
-`--features milkdrop,mods` builds both. Windows only for now: Linux needs
-wry's GTK path.
+`--features milkdrop,mods` builds both.

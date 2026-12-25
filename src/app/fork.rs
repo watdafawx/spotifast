@@ -48,8 +48,6 @@ impl App {
 
     /// Hook at the top of `sync_media_controls`, once a frame.
     pub(super) fn fork_sync(&mut self, ctx: &egui::Context) {
-        #[cfg(feature = "mods")]
-        crate::fork::mods::sync(self, ctx);
         // The music video behind full-screen lyrics.
         crate::fork::lyrics_video::sync(self, ctx);
     }
@@ -73,11 +71,6 @@ impl App {
             Action::Back => {
                 // The lyrics page closes like a page of its own.
                 if std::mem::take(&mut self.fork.lyrics_page_open) {
-                    return true;
-                }
-                // The mod's page closes like a page of its own.
-                #[cfg(feature = "mods")]
-                if crate::fork::mods::close_page() {
                     return true;
                 }
             }

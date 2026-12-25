@@ -21,9 +21,6 @@ pub mod lyrics_ai;
 pub mod lyrics_page;
 /// Music videos behind full-screen lyrics.
 pub mod lyrics_video;
-/// Spicetify-style mods in a webview child process.
-#[cfg(feature = "mods")]
-pub mod mods;
 /// The waveform seek bar's picture of the playing song.
 pub mod seekwave;
 /// Word timing from Unison for the word-by-word light.
@@ -84,9 +81,6 @@ pub struct Settings {
     pub lyrics_video: bool,
     /// The lyrics page's look and per-song lyrics offsets.
     pub lyrics_page: lyrics_page::PageSettings,
-    /// The webview mod (ivLyrics) and its page, in builds with mods. Off by
-    /// default; the native lyrics page replaces it.
-    pub mods_enabled: bool,
 }
 
 impl Default for Settings {
@@ -98,7 +92,6 @@ impl Default for Settings {
             lyrics_ai: lyrics_ai::AiSettings::default(),
             lyrics_video: true,
             lyrics_page: lyrics_page::PageSettings::default(),
-            mods_enabled: false,
         }
     }
 }
@@ -194,9 +187,6 @@ pub enum Command {
         lease: crate::credentials::Lease,
         result: Result<crate::credentials::Loaded, crate::credentials::Error>,
     },
-    /// A Spotify request from a mod.
-    #[cfg(feature = "mods")]
-    Mods(Box<mods::proxy::Request>),
 }
 
 impl crate::paths::AppDirs {
@@ -211,20 +201,9 @@ impl crate::paths::AppDirs {
     }
 }
 
-/// Hook in the entry point: a `--mods-child` launch is the mods webview,
-/// not the app. It runs and exits here; any other launch returns.
-pub fn run_child() {
-    #[cfg(feature = "mods")]
-    if let Some(args) = mods::child::Args::parse() {
-        std::process::exit(mods::child::run(args));
-    }
-}
-
-/// Hook in the entry point once a window exists: the mods window's parent,
-/// and on Windows the glass behind the main window.
+/// Hook in the entry point once a window exists: on Windows, the glass
+/// behind the main window.
 pub fn attach_window(cc: &eframe::CreationContext<'_>, main: bool) {
-    #[cfg(feature = "mods")]
-    mods::attach_window(cc);
     #[cfg(windows)]
     if main {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};

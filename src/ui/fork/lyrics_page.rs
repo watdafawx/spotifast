@@ -762,15 +762,6 @@ fn ai_panel(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
         );
         ui.add_space(8.0);
     }
-    #[cfg(feature = "mods")]
-    {
-        changed |= switch_row(
-            ui,
-            palette,
-            &gettext(locale, "ivLyrics (web mod)"),
-            &mut app.settings.fork.mods_enabled,
-        );
-    }
     changed
 }
 

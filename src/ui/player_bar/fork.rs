@@ -213,19 +213,15 @@ pub(super) fn genre_line(
     }
 }
 
-/// Hook at the end of `extras`: the mod's page, and the native lyrics page,
-/// left of upstream's buttons. Each gives way in a narrow window before it
-/// crowds the transport, before upstream's do.
+/// Hook at the end of `extras`: the native lyrics page, left of upstream's
+/// buttons. It gives way in a narrow window before it crowds the transport,
+/// before upstream's do.
 pub(super) fn extras_buttons(app: &mut App, ui: &mut egui::Ui, transport_right: f32) {
     let room = |ui: &egui::Ui| {
         let left =
             ui.min_rect().left() - ui.spacing().item_spacing.x - (18.0 + theme::ICON_BUTTON_PAD);
         left - transport_right >= TRANSPORT_GAP
     };
-    #[cfg(feature = "mods")]
-    if room(ui) {
-        crate::fork::mods::page_button(app, ui);
-    }
     if room(ui) {
         crate::ui::fork::lyrics_page::button(app, ui);
     }

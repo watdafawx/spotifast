@@ -10,22 +10,6 @@ use super::*;
 /// still compile and stay easy to diff against.
 pub(super) const REPLACES: bool = true;
 
-/// Hook in `fullscreen` under the header: with the mod's page open, full
-/// screen shows the mod, below the header, which keeps the way out. True
-/// when it drew it.
-pub(super) fn mods_page(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) -> bool {
-    #[cfg(feature = "mods")]
-    if crate::fork::mods::page_open() {
-        let region = rect.shrink2(vec2(24.0, 0.0)).with_min_y(rect.top() + top);
-        let mut content = ui.new_child(UiBuilder::new().max_rect(region));
-        fullscreen_header(app, &mut content);
-        content.add_space(12.0);
-        return crate::fork::mods::place(&mut content);
-    }
-    let _ = (app, ui, rect, top);
-    false
-}
-
 /// Scrolls so the middle of `line` sits `SUNG_LINE_AT` of the way down the
 /// visible lyrics; `at` is `SUNG_LINE_AT` or the lyrics page's own.
 fn show_sung_line_at(

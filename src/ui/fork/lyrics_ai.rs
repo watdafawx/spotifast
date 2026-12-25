@@ -389,28 +389,6 @@ const KEYS_ASKED: &str = "lyrics-ai-keys-asked";
 pub(crate) fn settings(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
     let locale = app.locale;
     let mut changed = false;
-    #[cfg(feature = "mods")]
-    widgets::setting_row(
-        ui,
-        palette,
-        &gettext(locale, "ivLyrics (web mod)"),
-        &gettext(
-            locale,
-            "The old ivLyrics page in a webview, beside the native lyrics page. Uses about a gigabyte of memory while open.",
-        ),
-        |ui| {
-            if widgets::switch(
-                ui,
-                palette,
-                &gettext(locale, "ivLyrics (web mod)"),
-                &mut app.settings.fork.mods_enabled,
-            )
-            .changed()
-            {
-                changed = true;
-            }
-        },
-    );
     let available = crate::fork::lyrics_video::available();
     let video_note = match crate::fork::lyrics_video::missing() {
         Some(missing) => missing.note(locale),

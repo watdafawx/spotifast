@@ -44,11 +44,6 @@ impl super::Worker {
             C::SetLastFmKey(key) => self.set_ai_key(crate::fork::lyrics_ai::KeyFor::LastFm, key),
             C::ArtistGenres(request) => self.fetch_artist_genres(request),
             C::AiKeysLoaded { lease, result } => self.on_ai_keys_loaded(lease, result),
-            #[cfg(feature = "mods")]
-            C::Mods(request) => {
-                let (engine, api) = (self.engine.clone(), self.api.clone());
-                tokio::spawn(crate::fork::mods::proxy::serve(*request, engine, api));
-            }
         }
     }
 
